@@ -13,6 +13,7 @@ class Answer:
 
 
 def test_the_export_is_signed_for_the_accounting_service(monkeypatch):
+    monkeypatch.setenv("ACCOUNTING_TOKEN", "test-token")
     sent = {}
 
     def urlopen(request, timeout):
@@ -21,5 +22,5 @@ def test_the_export_is_signed_for_the_accounting_service(monkeypatch):
 
     monkeypatch.setattr(accounting, "urlopen", urlopen)
     assert accounting.export([{"id": 1, "amount": 5, "kind": "credit"}]) == 1
-    assert sent["authorization"].startswith("Bearer ")
+    assert sent["authorization"] == "Bearer test-token"
     assert sent["entries"][0]["amount"] == 5
