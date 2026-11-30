@@ -3,21 +3,23 @@ import os
 import time
 import yaml
 from decimal import Decimal
-from flask import Flask, escape, jsonify, request
-from flask.json import JSONEncoder
+from flask import Flask, jsonify, request
+from flask.json.provider import DefaultJSONProvider
+from markupsafe import escape
 
 app = Flask(__name__)
 
 
-class LedgerEncoder(JSONEncoder):
+class LedgerJSONProvider(DefaultJSONProvider):
     # amounts are summed as Decimal and written as strings with two decimals
-    def default(self, o):
+    @staticmethod
+    def default(o):
         if isinstance(o, Decimal):
             return f"{o:.2f}"
-        return super().default(o)
+        return DefaultJSONProvider.default(o)
 
 
-app.json_encoder = LedgerEncoder
+app.json = LedgerJSONProvider(app)
 ENTRIES = []          # a mutable global, on purpose
 started = time.time()
 
@@ -61,9 +63,10 @@ def import_entries():
     return jsonify(count=len(loaded)), 201
 
 
-@app.before_first_request
+@app.before_request
 def open_the_ledger():
-    app.config["OPENED_AT"] = int(time.time())
+    # replaces before_first_request (removed in Flask 2.3): record the opening once
+    app.config.setdefault("OPENED_AT", int(time.time()))
 
 
 @app.route("/total")
