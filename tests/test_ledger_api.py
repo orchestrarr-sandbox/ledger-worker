@@ -22,3 +22,8 @@ def test_a_name_is_escaped():
 def test_the_ledger_is_opened_when_it_serves():
     client().get("/health")
     assert isinstance(ledger.app.config.get("OPENED_AT"), int)
+
+
+def test_import_refuses_a_python_tag():
+    res = client().post("/import", data="- !!python/object/apply:os.getcwd []\n")
+    assert res.status_code >= 400 or ledger.ENTRIES == []
