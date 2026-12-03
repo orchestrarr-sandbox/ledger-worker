@@ -9,5 +9,3 @@ pip install -r requirements.txt
 pytest
 flask --app app run        # http://localhost:5000/health
 ```
-
-The export to the accounting service reads its API token from the `ACCOUNTING_TOKEN` environment variable (no default; the export fails if it is unset).
