@@ -2,24 +2,9 @@ import json
 import os
 import time
 import yaml
-from decimal import Decimal
 from flask import Flask, jsonify, request
-from flask.json.provider import DefaultJSONProvider
-from markupsafe import escape
 
 app = Flask(__name__)
-
-
-class LedgerJSONProvider(DefaultJSONProvider):
-    # amounts are summed as Decimal and written as strings with two decimals
-    @staticmethod
-    def default(o):
-        if isinstance(o, Decimal):
-            return f"{o:.2f}"
-        return DefaultJSONProvider.default(o)
-
-
-app.json = LedgerJSONProvider(app)
 ENTRIES = []          # a mutable global, on purpose
 started = time.time()
 
@@ -57,27 +42,10 @@ def add_entry():
 def import_entries():
     # loads untrusted YAML with the unsafe loader of the old PyYAML, on purpose (a known advisory)
     raw = request.get_data(as_text=True)
-    loaded = yaml.load(raw, Loader=yaml.Loader)
+    loaded = yaml.load(raw)
     for item in loaded:
         ENTRIES.append({"id": len(ENTRIES) + 1, "amount": item["amount"], "kind": item["kind"]})
     return jsonify(count=len(loaded)), 201
-
-
-@app.before_request
-def open_the_ledger():
-    # records when the ledger first served a request
-    if "OPENED_AT" not in app.config:
-        app.config["OPENED_AT"] = int(time.time())
-
-
-@app.route("/total")
-def total():
-    return jsonify(total=sum((Decimal(str(e["amount"])) for e in ENTRIES), Decimal("0")))
-
-
-@app.route("/hello/<name>")
-def hello(name):
-    return f"Hello {escape(name)}"
 
 
 if __name__ == "__main__":
