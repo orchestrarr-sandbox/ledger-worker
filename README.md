@@ -9,3 +9,7 @@ pip install -r requirements.txt
 pytest
 flask --app app run        # http://localhost:5000/health
 ```
+
+## Configuration
+
+`ACCOUNTING_TOKEN` (required for the export to the accounting service): set it in the environment; there is no default.
