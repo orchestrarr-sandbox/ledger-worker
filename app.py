@@ -3,21 +3,23 @@ import os
 import time
 import yaml
 from decimal import Decimal
-from flask import Flask, escape, jsonify, request
-from flask.json import JSONEncoder
+from flask import Flask, jsonify, request
+from flask.json.provider import DefaultJSONProvider
+from markupsafe import escape
 
 app = Flask(__name__)
 
 
-class LedgerEncoder(JSONEncoder):
+class LedgerJSONProvider(DefaultJSONProvider):
     # amounts are summed as Decimal and written as strings with two decimals
-    def default(self, o):
+    @staticmethod
+    def default(o):
         if isinstance(o, Decimal):
             return f"{o:.2f}"
-        return super().default(o)
+        return DefaultJSONProvider.default(o)
 
 
-app.json_encoder = LedgerEncoder
+app.json = LedgerJSONProvider(app)
 ENTRIES = []          # a mutable global, on purpose
 started = time.time()
 
@@ -55,15 +57,16 @@ def add_entry():
 def import_entries():
     # loads untrusted YAML with the unsafe loader of the old PyYAML, on purpose (a known advisory)
     raw = request.get_data(as_text=True)
-    loaded = yaml.load(raw)
+    loaded = yaml.safe_load(raw)
     for item in loaded:
         ENTRIES.append({"id": len(ENTRIES) + 1, "amount": item["amount"], "kind": item["kind"]})
     return jsonify(count=len(loaded)), 201
 
 
-@app.before_first_request
+@app.before_request
 def open_the_ledger():
-    app.config["OPENED_AT"] = int(time.time())
+    # flask 2.3 removed before_first_request: record the opening on the first request
+    app.config.setdefault("OPENED_AT", int(time.time()))
 
 
 @app.route("/total")
